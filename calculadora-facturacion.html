@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Validador Integral de Facturación - Colombia</title>
+    <style>
+        :root {
+            --primary: #1e3a8a; /* Azul oscuro corporativo */
+            --secondary: #64748b;
+            --info: #0ea5e9;
+            --success: #22c55e;
+            --danger: #ef4444;
+            --warning: #eab308;
+            --bg: #f8fafc;
+        }
+
+        body {
+            font-family: 'Segoe UI', system-ui, sans-serif;
+            background-color: var(--bg);
+            padding: 20px;
+            color: #334155;
+        }
+
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+        }
+
+        h1 { color: var(--primary); text-align: center; margin-bottom: 30px; border-bottom: 2px solid #e2e8f0; padding-bottom: 15px; }
+
+        .grid-layout { display: grid; grid-template-columns: 1fr 1.2fr; gap: 30px; }
+
+        /* Estilos de Formulario */
+        .form-group { margin-bottom: 15px; }
+        label { display: block; font-weight: 600; margin-bottom: 5px; color: var(--primary); }
+        select, input { width: 100%; padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 1rem; }
+
+        /* Caja de Exenciones con Ayudas */
+        .exemption-box {
+            background: #f0f9ff;
+            border: 1px solid #bae6fd;
+            padding: 15px;
+            border-radius: 8px;
+        }
+
+        .check-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px;
+            border-bottom: 1px solid #e0f2fe;
+        }
+        .check-item:last-child { border-bottom: none; }
+        
+        .check-label { display: flex; align-items: center; cursor: pointer; }
+        .check-label input { width: auto; margin-right: 10px; transform: scale(1.2); }
+
+        /* Botón de Ayuda (?) */
+        .help-btn {
+            background: var(--info);
+            color: white;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+            font-weight: bold;
+            cursor: help;
+            border: none;
+        }
+
+        /* Tooltip casero */
+        .tooltip-text {
+            display: none;
+            background: #333;
+            color: #fff;
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 0.85rem;
+            margin-top: 5px;
+            position: absolute;
+            z-index: 100;
+            max-width: 250px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }
+
+        .check-item:hover .tooltip-text { display: block; }
+
+        /* Resultado */
+        .result-panel {
+            background: #f1f5f9;
+            border-radius: 8px;
+            padding: 20px;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .big-status {
+            font-size: 1.5rem;
+            font-weight: 800;
+            text-align: center;
+            padding: 20px;
+            border-radius: 8px;
+            color: white;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.1);
+        }
+
+        .legal-footer {
+            margin-top: auto;
+            background: white;
+            padding: 15px;
+            border-left: 4px solid var(--primary);
+            font-size: 0.9rem;
+        }
+
+        /* Colores dinámicos */
+        .bg-green { background-color: var(--success); }
+        .bg-red { background-color: var(--danger); }
+        .bg-yellow { background-color: var(--warning); color: #333 !important; text-shadow: none !important; }
+        .bg-gray { background-color: var(--secondary); }
+
+        /* Toggle de Urgencias */
+        #urgencia-options { 
+            display: none; 
+            background: #fff7ed; 
+            border: 1px solid #ffedd5; 
+            padding: 10px; 
+            border-radius: 6px; 
+            margin-top: 10px; 
+        }
+
+        @media (max-width: 768px) { .grid-layout { grid-template-columns: 1fr; } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Facturación de Salud: Validador de Recaudo</h1>
+
+    <div class="grid-layout">
+        <!-- IZQUIERDA: FORMULARIO -->
+        <div>
+            <div class="form-group">
+                <label>1. Régimen del Paciente</label>
+                <select id="regimen" onchange="logicController()">
+                    <option value="contributivo">Contributivo</option>
+                    <option value="subsidiado">Subsidiado (Sisbén)</option>
+                    <option value="especial">Especial (Magisterio/FFAA)</option>
+                    <option value="soat">SOAT / ARL</option>
+                </select>
+            </div>
+
+            <div id="contributivo-group" class="form-group">
+                <label>Tipo de Usuario</label>
+                <select id="tipoUsuario" onchange="logicController()">
+                    <option value="beneficiario">Beneficiario</option>
+                    <option value="cotizante">Cotizante</option>
+                </select>
+                <div style="margin-top:5px;">
+                    <label>Rango Salarial</label>
+                    <select id="rango" onchange="logicController()">
+                        <option value="A">Rango A (< 2 SMMLV)</option>
+                        <option value="B">Rango B (2-5 SMMLV)</option>
+                        <option value="C">Rango C (> 5 SMMLV)</option>
+                    </select>
+                </div>
+            </div>
+
+            <div id="subsidiado-group" class="form-group" style="display:none;">
+                <label>Nivel Sisbén IV</label>
+                <select id="sisben" onchange="logicController()">
+                    <option value="A">Grupo A o B (Pobreza)</option>
+                    <option value="C">Grupo C (Vulnerable)</option>
+                    <option value="D">Grupo D (No pobre)</option>
+                </select>
+            </div>
+
+            <div class="form-group">
+                <label>2. Servicio a Facturar</label>
+                <select id="servicio" onchange="logicController()">
+                    <option value="consulta">Consulta Externa / Lab / Meds</option>
+                    <option value="urgencia">URGENCIAS</option>
+                    <option value="hospitalizacion">Hospitalización / Cirugía</option>
+                </select>
+
+                <!-- Sub-opciones de Urgencia -->
+                <div id="urgencia-options">
+                    <label style="color:#c2410c; font-size:0.9em;">¿Qué pasó en la urgencia?</label>
+                    <select id="urgencia-res" onchange="logicController()">
+                        <option value="triage-alta">Urgencia Real -> Alta Médica</option>
+                        <option value="triage-no-urg">No Urgente (Triage 4/5) -> Alta</option>
+                        <option value="ingreso">Terminó en Hospitalización</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>3. Diagnóstico / Condición (Exenciones)</label>
+                <div class="exemption-box">
+                    
+                    <div class="check-item">
+                        <label class="check-label">
+                            <input type="checkbox" id="ex_materno" onchange="uncheckOthers(this); logicController()"> Materno / Parto
+                        </label>
+                        <button class="help-btn">?</button>
+                        <div class="tooltip-text">
+                            <strong>Incluye Integralidad:</strong><br>
+                            Cubre Cita Prenatal, Parto, Cesárea y <u>cualquier complicación derivada</u> (Histerectomía urgencia, UCI Materna, Sangrado).
+                        </div>
+                    </div>
+
+                    <div class="check-item">
+                        <label class="check-label">
+                            <input type="checkbox" id="ex_alto_costo" onchange="uncheckOthers(this); logicController()"> Alto Costo (Cáncer/VIH/Renal)
+                        </label>
+                        <button class="help-btn">?</button>
+                        <div class="tooltip-text">
+                            <strong>Enfermedades Ruinosas:</strong><br>
+                            Cáncer, VIH, Insuficiencia Renal (Diálisis), Trasplantes, Enf. Huérfanas. No pagan nada relacionado con el diagnóstico.
+                        </div>
+                    </div>
+
+                    <div class="check-item">
+                        <label class="check-label">
+                            <input type="checkbox" id="ex_victima" onchange="uncheckOthers(this); logicController()"> Población Priorizada
+                        </label>
+                        <button class="help-btn">?</button>
+                        <div class="tooltip-text">
+                            Víctimas Conflicto Armado, Desplazados, Menores con discapacidad, Indígenas (Según listado censal).
+                        </div>
+                    </div>
+
+                </div>
+            </div>
+        </div>
+
+        <!-- DERECHA: RESULTADO -->
+        <div class="result-panel">
+            <div id="status-box" class="big-status bg-gray">
+                Complete el formulario
+            </div>
+            
+            <div id="result-detail" style="font-size: 1.1rem; line-height: 1.6;">
+                Esperando datos...
+            </div>
+
+            <div class="legal-footer">
+                <strong>Fundamento Legal:</strong><br>
+                <span id="legal-text">---</span>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    function uncheckOthers(checkbox) {
+        if (checkbox.checked) {
+            // Si selecciona uno, desmarca los otros para evitar conflictos lógicos visuales
+            const checkboxes = document.querySelectorAll('input[type="checkbox"]');
+            checkboxes.forEach(cb => {
+                if (cb !== checkbox) cb.checked = false;
+            });
+        }
+    }
+
+    function logicController() {
+        // UI Toggles
+        const regimen = document.getElementById('regimen').value;
+        const servicio = document.getElementById('servicio').value;
+        
+        document.getElementById('contributivo-group').style.display = (regimen === 'contributivo') ? 'block' : 'none';
+        document.getElementById('subsidiado-group').style.display = (regimen === 'subsidiado') ? 'block' : 'none';
+        document.getElementById('urgencia-options').style.display = (servicio === 'urgencia') ? 'block' : 'none';
+
+        calculateResult();
+    }
+
+    function calculateResult() {
+        const regimen = document.getElementById('regimen').value;
+        const servicio = document.getElementById('servicio').value;
+        const urgenciaRes = document.getElementById('urgencia-res').value;
+        
+        // Exenciones
+        const exMaterno = document.getElementById('ex_materno').checked;
+        const exAltoCosto = document.getElementById('ex_alto_costo').checked;
+        const exVictima = document.getElementById('ex_victima').checked;
+
+        // Elementos de salida
+        const box = document.getElementById('status-box');
+        const detail = document.getElementById('result-detail');
+        const legal = document.getElementById('legal-text');
+
+        // 1. LÓGICA DE EXENCIONES (Prioridad Máxima)
+        if (exMaterno) {
+            renderResult("NO COBRAR (EXENTO)", "green", 
+                "Cubre toda la atención materna integral, incluyendo parto, cesárea y <strong>cualquier complicación derivada</strong> (UCI, Histerectomía, Transfusiones).",
+                "Acuerdo 260 de 2004 Art 6 (Parágrafo 1). Principio de Integralidad.");
+            return;
+        }
+        if (exAltoCosto) {
+            renderResult("NO COBRAR (EXENTO)", "green", 
+                "El paciente no paga Copagos ni Cuotas Moderadoras por atenciones relacionadas con su diagnóstico de Alto Costo (Cáncer, VIH, Renal, etc).",
+                "Ley 1384/2010 (Cáncer), Decreto 1543/1997 (VIH), Res 5261 (Alto Costo).");
+            return;
+        }
+        if (exVictima) {
+            renderResult("NO COBRAR (EXENTO)", "green", 
+                "Población priorizada por ley. No deben realizar pagos compartidos.",
+                "Ley 1438 de 2011 Art 54.");
+            return;
+        }
+
+        // 2. LÓGICA SOAT/ESPECIAL
+        if (regimen === 'soat') {
+            renderResult("COBRO A ENTIDAD (SOAT/ARL)", "yellow", "No cobrar al paciente. Facturar a la aseguradora hasta agotar topes.", "Dec. 780 de 2016"); return;
+        }
+        if (regimen === 'especial') {
+            renderResult("NO COBRAR (RÉGIMEN ESPECIAL)", "green", "Verificar carnet. Generalmente tienen gratuidad total en red propia.", "Normativa Magisterio/FFAA"); return;
+        }
+
+        // 3. LÓGICA URGENCIAS
+        if (servicio === 'urgencia') {
+            if (urgenciaRes === 'ingreso') {
+                // Pasa a lógica de hospitalización abajo...
+                // No hacemos return, dejamos que fluya a la lógica de hospitalización
+            } else if (urgenciaRes === 'triage-alta') {
+                renderResult("NO COBRAR", "green", "Urgencia Real sin hospitalización: No paga Cuota Moderadora.", "Acuerdo 260/2004 Art 6 Parágrafo 2."); return;
+            } else if (urgenciaRes === 'triage-no-urg') {
+                if (regimen === 'contributivo') {
+                    renderResult("COBRAR CUOTA MODERADORA", "red", "No fue urgencia real. Se cobra como Consulta Prioritaria.", "Acuerdo 260/2004 Art 6."); return;
+                } else {
+                    renderResult("NO COBRAR", "green", "Subsidiado no paga cuotas moderadoras.", "Acuerdo 260."); return;
+                }
+            }
+        }
+
+        // 4. LÓGICA GENERAL (Consulta u Hospitalización)
+        // Definir si es evento hospitalario (incluye urgencia que terminó en ingreso)
+        const esEventoHospitalario = (servicio === 'hospitalizacion') || (servicio === 'urgencia' && urgenciaRes === 'ingreso');
+        
+        if (regimen === 'subsidiado') {
+            if (esEventoHospitalario) {
+                const sisben = document.getElementById('sisben').value;
+                if (sisben === 'A' || sisben === 'B') { // En algunos sistemas A y B se agrupan
+                    renderResult("NO COBRAR (SISBÉN A/B)", "green", "Población pobre/vulnerable exenta de copagos.", "Decreto 1652 de 2022.");
+                } else {
+                    renderResult("COBRAR COPAGO (10%)", "red", "Grupo C paga 10% del valor (Sujeto a tope).", "Acuerdo 260 Art 9.");
+                }
+            } else {
+                renderResult("NO COBRAR", "green", "Subsidiado no paga Cuotas Moderadoras (Consultas/Meds).", "Acuerdo 260.");
+            }
+        } 
+        else if (regimen === 'contributivo') {
+            const tipo = document.getElementById('tipoUsuario').value;
+            const rango = document.getElementById('rango').value;
+            const porcentajes = { 'A': '11.5%', 'B': '17.3%', 'C': '23%' };
+
+            if (esEventoHospitalario) {
+                if (tipo === 'cotizante') {
+                    renderResult("NO COBRAR (COTIZANTE)", "green", "El Cotizante NO paga por Cirugías/Hospitalización (Solo beneficiarios).", "Acuerdo 260 Art 7.");
+                } else {
+                    renderResult(`COBRAR COPAGO (${porcentajes[rango]})`, "red", `Beneficiario Rango ${rango}. Paga porcentaje sobre el valor total de la cuenta.`, "Acuerdo 260 Art 9.");
+                }
+            } else {
+                // Consulta Externa / Labs
+                renderResult("COBRAR CUOTA MODERADORA", "red", `Aplica a Cotizante y Beneficiario. Tarifa Rango ${rango}.`, "Acuerdo 260 Art 6.");
+            }
+        }
+    }
+
+    function renderResult(title, colorClass, text, legalRef) {
+        const box = document.getElementById('status-box');
+        box.className = `big-status bg-${colorClass}`;
+        box.innerText = title;
+        document.getElementById('result-detail').innerHTML = text;
+        document.getElementById('legal-text').innerText = legalRef;
+    }
+
+    // Init
+    logicController();
+</script>
+
+</body>
+</html>
